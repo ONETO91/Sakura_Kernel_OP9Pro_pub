@@ -82,7 +82,6 @@ If ``LLVM_IAS=0`` is specified, ``CROSS_COMPILE`` is also used to derive
 ``--prefix=<path>`` to search for the GNU assembler and linker. ::
 
 	make ARCH=arm64 LLVM=1 LLVM_IAS=0 CROSS_COMPILE=aarch64-linux-gnu-
-
 Supported Architectures
 -----------------------
 
