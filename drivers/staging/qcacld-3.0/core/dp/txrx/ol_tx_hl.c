@@ -480,6 +480,8 @@ ol_tx_hl_base(
 	struct ocb_tx_ctrl_hdr_t tx_ctrl;
 	htt_pdev_handle htt_pdev = pdev->htt_pdev;
 
+	qdf_nbuf_t msdu_drop_list = NULL;
+
 	tx_msdu_info.tso_info.is_tso = 0;
 
 	/*
@@ -502,6 +504,12 @@ ol_tx_hl_base(
 		 */
 		next = qdf_nbuf_next(msdu);
 
+		qdf_nbuf_t radiotap_hdr = ol_tx_copy_radiotap_hdr(msdu);
+		if (radiotap_hdr) {
+			qdf_nbuf_push_head(msdu, radiotap_hdr);
+			QDF_NBUF_CB_TX_EXTRA_FRAG_SET(msdu);
+		}
+
 		tx_desc = ol_tx_hl_desc_alloc(pdev, vdev, msdu, &tx_msdu_info);
 
 		if (!tx_desc) {
@@ -511,7 +519,10 @@ ol_tx_hl_base(
 			 */
 			TXRX_STATS_MSDU_LIST_INCR(pdev, tx.dropped.host_reject,
 						  msdu);
-			return msdu; /* the list of unaccepted MSDUs */
+			qdf_nbuf_next(msdu) = msdu_drop_list;
+			msdu_drop_list = msdu;
+			msdu = next;
+			continue;
 		}
 
 		/* OL_TXRX_PROT_AN_LOG(pdev->prot_an_tx_sent, msdu);*/
@@ -569,7 +580,10 @@ ol_tx_hl_base(
 					/* There was an error parsing
 					 * the header.Skip this packet.
 					 */
-					goto MSDU_LOOP_BOTTOM;
+					qdf_nbuf_next(msdu) = msdu_drop_list;
+					msdu_drop_list = msdu;
+					msdu = next;
+					continue;
 				}
 			}
 
@@ -604,7 +618,10 @@ ol_tx_hl_base(
 						tx_msdu_info.peer,
 						PEER_DEBUG_ID_OL_INTERNAL);
 				}
-				goto MSDU_LOOP_BOTTOM;
+				qdf_nbuf_next(msdu) = msdu_drop_list;
+				msdu_drop_list = msdu;
+				msdu = next;
+				continue;
 			}
 
 			if (tx_msdu_info.peer) {
@@ -661,8 +678,12 @@ ol_tx_hl_base(
 			 * encountered, jumps to the MSDU_LOOP_BOTTOM label.
 			 */
 			if (ol_tx_encap_wrapper(pdev, vdev, tx_desc, msdu,
-						&tx_msdu_info))
-				goto MSDU_LOOP_BOTTOM;
+						&tx_msdu_info)) {
+				qdf_nbuf_next(msdu) = msdu_drop_list;
+				msdu_drop_list = msdu;
+				msdu = next;
+				continue;
+			}
 
 			/*
 			 * If debug display is enabled, show the meta-data
@@ -680,13 +701,12 @@ ol_tx_hl_base(
 						(tx_msdu_info.peer,
 						 PEER_DEBUG_ID_OL_INTERNAL);
 			}
-MSDU_LOOP_BOTTOM:
 			msdu = next;
 		}
 
 		if (call_sched)
 			ol_tx_sched(pdev);
-		return NULL; /* all MSDUs were accepted */
+		return msdu_drop_list; /* all MSDUs were accepted */
 }
 
 #ifdef QCA_SUPPORT_TXRX_DRIVER_TCP_DEL_ACK
