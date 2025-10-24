@@ -469,15 +469,11 @@ config NETHUNTER_CAN_SUPPORT
 
 	select CAN_ISOTP
 
-	select CAN_CAN327
-
 	select QTI_CAN
 
 	select CAN_VCAN
 
 	select CAN_VXCAN
-
-	select CAN_SLCAN
 
 	select CAN_GRCAN
 
