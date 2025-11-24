@@ -697,7 +697,8 @@ static netdev_tx_t rtl8150_start_xmit(struct sk_buff *skb,
 					    struct net_device *netdev)
 {
 	rtl8150_t *dev = netdev_priv(netdev);
-	int count, res;
+	int res;
+	unsigned int count;
 
 	netif_stop_queue(netdev);
 	count = (skb->len < 60) ? 60 : skb->len;
