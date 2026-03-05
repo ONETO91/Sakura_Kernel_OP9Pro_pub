@@ -48,6 +48,3 @@ SECTIONS {
 
 	.text : { *(.text .text.[0-9a-zA-Z_]*) }
 }
-
-/* bring in arch-specific sections */
-#include <asm/module.lds.h>
